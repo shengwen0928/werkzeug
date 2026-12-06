@@ -266,6 +266,17 @@ class MultipartDecoder:
                     self._last_partial_boundary_index(data[data_start:]) + data_start
                 )
             more_data = match is None
+
+        if (
+            more_data
+            and data_end > data_start
+            and data_end < len(data)
+            and data[data_end - 1] == 0x0D
+            and data[data_end] == 0x0A
+        ):
+            data_end -= 1
+            del_index -= 1
+
         return bytes(data[data_start:data_end]), del_index, more_data
 
     def _last_partial_boundary_index(self, data: bytes | bytearray) -> int:

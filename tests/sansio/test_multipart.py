@@ -180,3 +180,60 @@ Content-Type: text/plain; charset="UTF-8"
     for event in events:
         result += encoder.send_event(event)
     assert data == result
+
+
+def _collect_field_data(boundary: bytes, chunks: list[bytes]) -> bytes:
+    decoder = MultipartDecoder(boundary)
+    data = bytearray()
+    index = 0
+    fed_end = False
+
+    while True:
+        event = decoder.next_event()
+
+        if isinstance(event, NeedData):
+            if index < len(chunks):
+                decoder.receive_data(chunks[index])
+                index += 1
+            elif not fed_end:
+                decoder.receive_data(None)
+                fed_end = True
+            else:
+                break
+
+            continue
+
+        if isinstance(event, Data):
+            data.extend(event.data)
+
+        if isinstance(event, Epilogue):
+            break
+
+    return bytes(data)
+
+
+def test_decoder_empty_field_single_byte_chunks() -> None:
+    boundary = b"WZBOUND"
+    data = (
+        b'--WZBOUND\r\nContent-Disposition: form-data; name="a"\r\n\r\n'
+        b"\r\n--WZBOUND--\r\n"
+    )
+    chunks = [data[i : i + 1] for i in range(len(data))]
+    assert _collect_field_data(boundary, chunks) == b""
+
+    for split in range(len(data) + 1):
+        assert _collect_field_data(boundary, [data[:split], data[split:]]) == b""
+
+
+def test_decoder_field_data_ending_with_cr_chunked() -> None:
+    boundary = b"WZBOUND"
+    data = (
+        b'--WZBOUND\r\nContent-Disposition: form-data; name="a"\r\n\r\n'
+        b"abc\r\r\n--WZBOUND--\r\n"
+    )
+    assert _collect_field_data(boundary, [data]) == b"abc\r"
+    chunks = [data[i : i + 1] for i in range(len(data))]
+    assert _collect_field_data(boundary, chunks) == b"abc\r"
+
+    for split in range(len(data) + 1):
+        assert _collect_field_data(boundary, [data[:split], data[split:]]) == b"abc\r"

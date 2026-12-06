@@ -303,6 +303,8 @@ Version 3.2.0
     previously only on ``TestResponse``. :pr:`3341`
 -   The test client always writes form data to ``BytesIO`` instead of a
     temporary file.
+-   The multipart form parser does not add a stray ``\r`` to part data when
+    the closing boundary arrives split across chunks. :issue:`3285`
 
 
 Version 3.1.9
